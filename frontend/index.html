@@ -1,0 +1,115 @@
+<!-- Açıklama:
+  - Basit frontend: `fetch` ile `GET /todos` ve `POST /todos` istekleri yapar.
+  - Local geliştirme için `uvicorn` ile API'yi çalıştırdıktan sonra bu dosyayı tarayıcıda açın.
+-->
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Todo UI (Gelişmiş)</title>
+  <style>
+    body{font-family:Arial;margin:20px;max-width:900px}
+    input,button{padding:8px;margin:4px}
+    li{margin:8px 0;display:flex;align-items:center;gap:8px}
+    .done{text-decoration:line-through;color:#666}
+    .meta{font-size:0.9em;color:#333}
+    .btn{padding:6px 8px;border:1px solid #ccc;background:#f7f7f7;cursor:pointer}
+    .btn:hover{background:#eee}
+  </style>
+</head>
+<body>
+  <h2>Todo Listesi</h2>
+
+  <div>
+    <input id="baslik" placeholder="Başlık" />
+    <input id="aciklama" placeholder="Açıklama" />
+    <label><input type="checkbox" id="tamamlandi" /> Tamamlandı</label>
+    <button id="ekle" class="btn">Ekle</button>
+  </div>
+
+  <ul id="liste"></ul>
+
+  <script>
+    const api = 'http://127.0.0.1:8000/todos'
+
+    async function fetchTodos(){
+      const res = await fetch(api)
+      const data = await res.json()
+      renderTodos(data)
+    }
+
+    function renderTodos(list){
+      const ul = document.getElementById('liste')
+      ul.innerHTML = ''
+      list.forEach(t => {
+        const li = document.createElement('li')
+
+        const chk = document.createElement('input')
+        chk.type = 'checkbox'
+        chk.checked = t.tamamlandi === true
+        chk.addEventListener('change', ()=> toggleComplete(t))
+
+        const span = document.createElement('span')
+        span.textContent = `${t.id}. ${t.baslik} ${t.aciklama ? '- '+t.aciklama : ''}`
+        span.className = t.tamamlandi ? 'done' : ''
+
+        const editBtn = document.createElement('button')
+        editBtn.className = 'btn'
+        editBtn.textContent = 'Düzenle'
+        editBtn.addEventListener('click', ()=> editTodo(t))
+
+        const delBtn = document.createElement('button')
+        delBtn.className = 'btn'
+        delBtn.textContent = 'Sil'
+        delBtn.addEventListener('click', ()=> deleteTodo(t.id))
+
+        li.appendChild(chk)
+        li.appendChild(span)
+        li.appendChild(editBtn)
+        li.appendChild(delBtn)
+        ul.appendChild(li)
+      })
+    }
+
+    async function createTodo(){
+      const baslik = document.getElementById('baslik').value.trim()
+      const aciklama = document.getElementById('aciklama').value.trim()
+      const tamamlandi = document.getElementById('tamamlandi').checked
+      if(!baslik) return alert('Başlık girin')
+      await fetch(api, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({baslik, aciklama, tamamlandi})})
+      document.getElementById('baslik').value=''
+      document.getElementById('aciklama').value=''
+      document.getElementById('tamamlandi').checked=false
+      fetchTodos()
+    }
+
+    async function toggleComplete(todo){
+      const body = { id: todo.id, baslik: todo.baslik, aciklama: todo.aciklama || '', tamamlandi: !todo.tamamlandi }
+      await fetch(`${api}/${todo.id}`, {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)})
+      fetchTodos()
+    }
+
+    async function deleteTodo(id){
+      if(!confirm('Silinsin mi?')) return
+      await fetch(`${api}/${id}`, {method:'DELETE'})
+      fetchTodos()
+    }
+
+    async function editTodo(todo){
+      const yeniBaslik = prompt('Yeni başlık', todo.baslik)
+      if(yeniBaslik === null) return
+      const yeniAciklama = prompt('Yeni açıklama', todo.aciklama || '')
+      if(yeniAciklama === null) return
+      const body = { id: todo.id, baslik: yeniBaslik, aciklama: yeniAciklama, tamamlandi: !!todo.tamamlandi }
+      await fetch(`${api}/${todo.id}`, {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)})
+      fetchTodos()
+    }
+
+    document.getElementById('ekle').addEventListener('click', createTodo)
+
+    // İlk yükleme
+    fetchTodos()
+  </script>
+</body>
+</html>
